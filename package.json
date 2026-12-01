@@ -5,7 +5,8 @@
     "build": "tsc",
     "dev": "tsx watch src/server.ts",
     "start": "node dist/server.js",
-    "migrate": "knex --knexfile src/common/knex/knexfile.ts migrate:latest"
+    "migrate": "knex --knexfile src/common/knex/knexfile.ts migrate:latest",
+    "seed:system-admin": "tsx node_modules/knex/bin/cli.js --knexfile src/common/knex/knexfile.ts seed:run --specific=system-admin.ts"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
@@ -17,14 +18,15 @@
     "jsonwebtoken": "^9.0.3",
     "knex": "^3.3.0",
     "pg": "^8.23.1",
+    "reflect-metadata": "^0.2.2",
     "uuid": "^14.0.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",
     "@types/cookie-parser": "^1.4.10",
-    "@types/jsonwebtoken": "^9.0.10",
     "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^26.6.6",
     "eslint": "^10.15.0",
     "prettier": "^3.10.1",

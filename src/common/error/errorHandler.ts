@@ -4,11 +4,17 @@ import type { AppError } from "./AppError.ts";
 import { sanitizeData } from "../logger/sanitize.ts";
 
 export function errorHandler(
-  err: AppError,
+  err: AppError & { status?: number; type?: string },
   req: Request,
   res: Response,
   _next: NextFunction,
 ) {
+  if (err.type === "entity.parse.failed") {
+    return res.status(400).json({
+      error: "Invalid JSON request body",
+    });
+  }
+
   const operational = err.isOperational;
 
   logger.error(err.message, {

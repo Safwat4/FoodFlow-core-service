@@ -1,5 +1,9 @@
 import type { Knex } from "knex";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { env } from "../config/env.ts";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const Config: Knex.Config = {
   client: "pg",
@@ -17,6 +21,10 @@ const Config: Knex.Config = {
   migrations: {
     directory: env.db.migrationsDir,
     extension: env.db.migrationsExtension,
+  },
+  seeds: {
+    directory: path.resolve(__dirname, "../../seeds"),
+    extension: "ts",
   },
 };
 
