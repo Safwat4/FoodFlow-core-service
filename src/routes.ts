@@ -3,6 +3,7 @@ import { healthRouter } from "./app/health/health.routes.ts";
 import { authRouter } from "./app/auth/routes.ts";
 import { userRouter } from "./app/user/routes.ts";
 import { customerAddressRouter } from "./app/customer-address/routes.ts";
+import { restaurantRouter } from "./app/restaurant/routes.ts";
 
 
 export const router = Router();
@@ -19,3 +20,6 @@ router.use("/user", userRouter);
 
 // customer addresses
 router.use('/customer/addresses', customerAddressRouter);
+
+// restaurant
+router.use('/restaurants',restaurantRouter)
