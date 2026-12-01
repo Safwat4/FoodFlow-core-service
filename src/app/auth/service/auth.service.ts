@@ -1,4 +1,5 @@
 import { SystemRole } from "../../user/enums.ts";
+import { db } from "../../../common/knex/knex.ts";
 import {
   findUserExistsByEmailOrPhone,
   createUser,
@@ -16,6 +17,7 @@ import {
   CannotSignupAsSystemAdmin,
   IncorrectCredentials,
   InvalidOTPError,
+  RestaurantDataRequiredError,
 } from "../errors.ts";
 import {
   createPasswordReset,
@@ -31,8 +33,13 @@ import {
   hashOTP,
   verifyRefreshToken,
 } from "../utils.ts";
+import {
+  RestaurantService,
+  restaurantService,
+} from "../../restaurant/service/restaurant.service.ts";
 
 export class AuthService {
+  constructor(private readonly restaurantService: RestaurantService) {}
   register = async (data: RegisterDTO) => {
     if (data.role == SystemRole.SYSTEM_ADMIN) {
       throw CannotSignupAsSystemAdmin;
@@ -49,15 +56,41 @@ export class AuthService {
 
     // 4. create user
     const now = new Date();
-    const user = await createUser({
-      email: data.email,
-      phone: data.phone,
-      name: data.name,
-      passwordHash: hashedPassword,
-      systemRole: data.role,
-      createdAt: now,
-      updatedAt: now,
-    });
+    const trx = await db.transaction();
+    let user;
+    let restaurant;
+    try {
+      user = await createUser(
+        {
+          email: data.email,
+          phone: data.phone,
+          name: data.name,
+          passwordHash: hashedPassword,
+          systemRole: data.role,
+          createdAt: now,
+          updatedAt: now,
+        },
+        trx,
+      );
+
+      // check if the type of user is restaurant, then call restaurant service to create a new restaurant
+      if (data.role == SystemRole.RESTAURANT_USER) {
+        if (data.restaurant == undefined) {
+          throw RestaurantDataRequiredError;
+        }
+        restaurant = await this.restaurantService.create(
+          user.id,
+          data.restaurant,
+          trx,
+        );
+        // insert the member and set the member info for jwt payload
+      }
+
+      await trx.commit();
+    } catch (error) {
+      await trx.rollback();
+      throw error;
+    }
 
     // 5. create access token , refresh token
     const payload = { userId: user.id, role: data.role, email: user.email };
@@ -74,7 +107,9 @@ export class AuthService {
         email: user.email,
         phone: user.phone,
         systemRole: user.systemRole,
+        createdAt: user.createdAt,
       },
+      restaurant,
     };
   };
 
@@ -172,4 +207,4 @@ export class AuthService {
   };
 }
 
-export const authService = new AuthService();
+export const authService = new AuthService(restaurantService);
