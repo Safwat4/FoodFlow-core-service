@@ -1,0 +1,109 @@
+import { UnAuthorisedError } from "../../../common/auth/errors.ts";
+import { RestaurantNotFoundError } from "../../restaurant/errors.ts";
+import { findRestaurantById } from "../../restaurant/repository/restaurant.repo.ts";
+import { BranchNotFoundError } from "../errors.ts";
+import { SystemRole } from "../../user/enums.ts";
+import {
+  CreateBranchDTO,
+  UpdateBranchDTO,
+  UpdateBranchStatusDTO,
+} from "../dto/branch.dto.ts";
+import {
+  findNearbyBranches,
+  createBranch,
+  findBranchesByRestaurant,
+  findBranchById,
+  updateBranch,
+  updateBranchStatus,
+} from "../repository/branch.repository.ts";
+
+export class BranchService {
+  findNearby = async (lat: number, lng: number) => {
+    const rows = await findNearbyBranches(lat, lng);
+    return rows;
+  };
+
+  findByRestaurant = async (restaurantId: number) => {
+    return await findBranchesByRestaurant(restaurantId);
+  };
+
+  create = async (
+    restaurantId: number,
+    userId: number,
+    userRole: SystemRole,
+    data: CreateBranchDTO,
+  ) => {
+    const restaurant = await findRestaurantById(restaurantId);
+    if (!restaurant) throw RestaurantNotFoundError;
+
+    if (
+      userRole != SystemRole.SYSTEM_ADMIN &&
+      Number(restaurant.ownerId) !== Number(userId)
+    ) {
+      throw UnAuthorisedError;
+    }
+
+    const now = new Date();
+    const branch = await createBranch({
+      restaurantId: restaurantId,
+      label: data.label,
+      countryCode: data.countryCode,
+      lat: data.lat,
+      lng: data.lng,
+      addressText: data.addressText,
+      isActive: false,
+      opensAt: data.opensAt,
+      closesAt: data.closesAt,
+      currency: data.currency,
+      deliveryRadius: data.deliveryRadius,
+      commission: 5,
+      createdAt: now,
+      updatedAt: now,
+      acceptOrders: true,
+    });
+
+    return branch;
+  };
+
+  update = async (
+    branchId: number,
+    userId: number,
+    userRole: SystemRole,
+    data: UpdateBranchDTO,
+  ) => {
+    const branch = await findBranchById(branchId);
+    if (!branch) {
+      throw BranchNotFoundError;
+    }
+
+    const restaurant = await findRestaurantById(branch.restaurantId);
+    if (!restaurant) throw RestaurantNotFoundError;
+    if (
+      userRole !== SystemRole.SYSTEM_ADMIN &&
+      Number(restaurant.ownerId) !== Number(userId)
+    ) {
+      throw UnAuthorisedError;
+    }
+
+    return await updateBranch(branchId, data);
+  };
+
+  updateStatus = async (
+    branchId: number,
+    userRole: SystemRole,
+    data: UpdateBranchStatusDTO,
+  ) => {
+    if (userRole !== SystemRole.SYSTEM_ADMIN) {
+      throw UnAuthorisedError;
+    }
+
+    const branch = await findBranchById(branchId);
+    if (!branch) {
+      throw BranchNotFoundError;
+    }
+
+    return await updateBranchStatus(branchId, data);
+  };
+}
+
+export const branchService = new BranchService();
