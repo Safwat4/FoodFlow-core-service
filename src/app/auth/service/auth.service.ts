@@ -37,6 +37,15 @@ import {
   RestaurantService,
   restaurantService,
 } from "../../restaurant/service/restaurant.service.ts";
+import {
+  activateMemberByUserId,
+  createRestaurantMember,
+  findRestaurantMemberWithRole,
+} from "../../rbac/repository/restaurant_member.repo.ts";
+import { findBranchIdsByMemberId } from "../../rbac/repository/member-branch.repo.ts";
+import { findRoleByName } from "../../rbac/repository/role.repo.ts";
+import { MemberStatus } from "../../rbac/enums.ts";
+import { RoleNotFoundError } from "../../rbac/errors.ts";
 
 export class AuthService {
   constructor(private readonly restaurantService: RestaurantService) {}
@@ -59,6 +68,11 @@ export class AuthService {
     const trx = await db.transaction();
     let user;
     let restaurant;
+    let restaurantMemberInfo: {
+      restaurantId: number;
+      restaurantRole: string;
+      branchIds: number[];
+    } | null = null;
     try {
       user = await createUser(
         {
@@ -84,6 +98,26 @@ export class AuthService {
           trx,
         );
         // insert the member and set the member info for jwt payload
+        const ownerRoleId = await findRoleByName("owner", trx);
+        if (!ownerRoleId) {
+          throw RoleNotFoundError;
+        }
+        await createRestaurantMember(
+          {
+            restaurantId: restaurant.id,
+            userId: user.id,
+            roleId: ownerRoleId,
+            status: MemberStatus.ACTIVE,
+            createdAt: now,
+            updatedAt: now,
+          },
+          trx,
+        );
+        restaurantMemberInfo = {
+          restaurantId: restaurant.id,
+          restaurantRole: "owner",
+          branchIds: [],
+        };
       }
 
       await trx.commit();
@@ -93,7 +127,12 @@ export class AuthService {
     }
 
     // 5. create access token , refresh token
-    const payload = { userId: user.id, role: data.role, email: user.email };
+    const payload = {
+      userId: user.id,
+      role: data.role,
+      email: user.email,
+      ...(restaurantMemberInfo ?? {}),
+    };
     const accessToken = createAccessToken(payload);
     const refreshToken = createRefreshToken(payload);
 
@@ -124,6 +163,18 @@ export class AuthService {
     // if passwords doesnt match throw err
     if (!match) {
       throw IncorrectCredentials;
+    }
+    let restaurantMemberInfo = null;
+    if (user.systemRole == SystemRole.RESTAURANT_USER) {
+      const memberData = await findRestaurantMemberWithRole(user.id);
+      const branchIds = await findBranchIdsByMemberId(memberData.member.id);
+      if (memberData) {
+        restaurantMemberInfo = {
+          restaurantId: memberData.member.restaurantId,
+          restaurantRole: memberData.roleName,
+          branchIds,
+        };
+      }
     }
     // generate tokens
     const payload = {
@@ -182,6 +233,7 @@ export class AuthService {
     }
     // verify otp and expiry date
     const inputOTPHash = hashOTP(data.otp);
+
     if (inputOTPHash != reset.otpHash || reset.isExpired()) {
       throw InvalidOTPError;
     }
@@ -190,6 +242,8 @@ export class AuthService {
     await updateUserPassword(user.id, hashedPassword);
     // update reset password
     await updatePasswordResetConsumedAt(reset.id);
+
+    return user;
   };
 
   refresh = async (refreshToken: string) => {
@@ -204,6 +258,12 @@ export class AuthService {
       email: payload.email,
     });
     return { accessToken };
+  };
+
+  acceptInvite = async (data: ResetPasswordDTO) => {
+    const user = await this.resetPassword(data);
+    // activate member
+    await activateMemberByUserId(user.id);
   };
 }
 

@@ -3,6 +3,8 @@ import { toMs } from "../../../common/utils/time.ts";
 import { UserAlreadyExistsError } from "../../auth/errors.ts";
 import { createPasswordReset } from "../../auth/repository/password-reset.repo.ts";
 import { generateOTP, hashOTP } from "../../auth/utils.ts";
+import { BranchNotFoundError } from "../../branch/errors.ts";
+import { findBranchesByRestaurant } from "../../branch/repository/branch.repository.ts";
 import { SystemRole } from "../../user/enums.ts";
 import {
   findUserByEmail,
@@ -61,8 +63,18 @@ export class MemberService {
         },
         trx,
       );
-      // check that those branches belong to that restaurant
-      const rows = data.branchIds.map(
+      const branchIds = data.branchIds ?? [];
+      const restaurantBranches = await findBranchesByRestaurant(restaurantId);
+      const restaurantBranchIds = new Set(
+        restaurantBranches.map((branch) => branch.id),
+      );
+      if (
+        branchIds.some((branchId) => !restaurantBranchIds.has(branchId))
+      ) {
+        throw BranchNotFoundError;
+      }
+
+      const rows = branchIds.map(
         (branchId) =>
           new MemberBranch({
             branchId: branchId,
