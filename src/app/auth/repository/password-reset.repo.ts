@@ -1,5 +1,7 @@
 import { db } from "../../../common/knex/knex.ts";
 import { PasswordReset } from "../entity/password-reset.entity.ts";
+import {Knex} from "knex";
+
 
 const PASSWORD_RESET_COLUMNS = [
   "id",
@@ -23,8 +25,10 @@ function toEntity(row: any) {
 
 export async function createPasswordReset(
   passwordReset: Partial<PasswordReset>,
+  trx?: Knex,
 ) {
-  await db("password_resets").insert({
+  const query = trx || db;
+  await query("password_resets").insert({
     user_id: passwordReset.userId,
     otp_hash: passwordReset.otpHash,
     expires_at: passwordReset.expiresAt,

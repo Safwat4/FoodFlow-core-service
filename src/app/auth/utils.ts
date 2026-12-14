@@ -15,6 +15,10 @@ export interface JwtPayload {
   userId: number;
   email: string;
   role: string;
+  // for restaurant users only
+  restaurantId?: number;
+  restaurantRole?: string;
+  branchIds?: number[];
 }
 
 export function createAccessToken(payload: JwtPayload): string {
@@ -36,9 +40,9 @@ export function verifyRefreshToken(token: string): JwtPayload {
 }
 
 export function generateOTP(): string {
-    return crypto.randomInt(100000,999999).toString()
+  return crypto.randomInt(100000, 999999).toString();
 }
 
 export function hashOTP(otp: string) {
-    return crypto.createHash("sha256").update(otp).digest("hex");
+  return crypto.createHash("sha256").update(otp).digest("hex");
 }
