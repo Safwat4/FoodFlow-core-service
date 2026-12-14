@@ -1,19 +1,19 @@
 
-const SENSITIVE_FIELDS = [
+const SENSITIVE_FIELDS = new Set([
   "password",
-  "passwordHash",
+  "passwordhash",
   "password_hash",
-  "currentPassword",
-  "newPassword",
-  "confirmPassword",
-  "accessToken",
-  "refreshToken",
+  "currentpassword",
+  "newpassword",
+  "confirmpassword",
+  "accesstoken",
+  "refreshtoken",
   "token",
   "authorization",
   "secret",
-  "apiKey",
+  "apikey",
   "api_key",
-];
+]);
 
 export function sanitizeData(data: unknown): unknown {
   if (Array.isArray(data)) {
@@ -28,7 +28,7 @@ export function sanitizeData(data: unknown): unknown {
 
   for (const [key, value] of Object.entries(data)) {
     if (
-      SENSITIVE_FIELDS.includes(key.toLowerCase())
+      SENSITIVE_FIELDS.has(key.toLowerCase())
     ) {
       sanitized[key] = "[REDACTED]";
     } else {
